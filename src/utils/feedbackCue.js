@@ -35,7 +35,7 @@ export async function triggerVerseCue(mode, cuePlayer) {
 
     if (mode === 'vibrate_clear') {
       if (Platform.OS === 'android') {
-        Vibration.vibrate(65);
+        Vibration.vibrate(110);
       } else {
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       }
@@ -43,12 +43,16 @@ export async function triggerVerseCue(mode, cuePlayer) {
     }
 
     if (mode === 'vibrate_soft') {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (Platform.OS === 'android') {
+        Vibration.vibrate(45);
+      } else {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
       return;
     }
 
     if (mode === 'sound' && cuePlayer) {
-      cuePlayer.volume = 0.55;
+      cuePlayer.volume = 0.9;
       await cuePlayer.seekTo(0);
       cuePlayer.play();
     }

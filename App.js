@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import {
   ActivityIndicator,
   FlatList,
@@ -29,10 +30,14 @@ import {
   RECITERS,
 } from './src/api/quranApi';
 import { CUE_MODES, triggerVerseCue } from './src/utils/feedbackCue';
+import { THEME } from './src/theme';
 
 const VERSE_CUE_ASSET = require('./assets/verse-cue.wav');
 const APP_LOGO_ASSET = require('./assets/icon.png');
-const TOP_INSET = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) + 8 : 52;
+const TOP_INSET = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) + 10 : 54;
+const IS_EXPO_GO =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+  Constants.appOwnership === 'expo';
 
 export default function App() {
   const [surahs, setSurahs] = useState([DEFAULT_SURAH]);
@@ -58,7 +63,7 @@ export default function App() {
     cueModeRef.current = cueMode;
   }, [cueMode]);
 
-  // Petit lecteur local pour l'option "Son discret" (fichier hors-ligne ~5 Ko)
+  // Petit lecteur local pour l'option "Son discret" (fichier hors-ligne ~6 Ko)
   const cuePlayer = useAudioPlayer(VERSE_CUE_ASSET);
 
   // Liste des sources HTTPS verset par verset pour la sourate et le récitateur choisis
@@ -70,12 +75,12 @@ export default function App() {
   // Lecteur natif de playlist (enchaînement fluide, arrière-plan & écran verrouillé)
   const playlist = useAudioPlaylist({
     sources: playlistSources,
-    updateInterval: 400,
+    updateInterval: 300,
     loop: 'none',
   });
   const status = useAudioPlaylistStatus(playlist);
 
-  // Configuration globale du mode audio (lecture arrière-plan + focus exclusif pour l'écran verrouillé)
+  // Configuration globale du mode audio (lecture arrière-plan + focus exclusif)
   useEffect(() => {
     setAudioModeAsync({
       playsInSilentMode: true,
@@ -151,7 +156,7 @@ export default function App() {
             albumTitle: 'AyaFlow',
           });
         } catch {
-          // Ignore si les contrôles écran verrouillé ne sont pas actifs sur cet appareil
+          // Ignore si les contrôles écran verrouillé ne sont pas actifs
         }
       }
 
@@ -165,21 +170,29 @@ export default function App() {
 
     return () => {
       subscription.remove();
-      try {
-        playlist.clearLockScreenControls();
-      } catch {
-        // Nettoyage silencieux lors d'un changement de sourate ou fermeture
+      if (!IS_EXPO_GO) {
+        try {
+          playlist.clearLockScreenControls();
+        } catch {
+          // Nettoyage silencieux
+        }
       }
     };
   }, [playlist, selectedSurah, selectedReciter, cuePlayer]);
 
   async function ensureLockScreenEnabled(verseNum) {
+    // Dans Expo Go, le service Android natif d'écran verrouillé n'est pas compilé :
+    // il s'activera automatiquement dans le build dédié (Development Build / APK).
+    if (IS_EXPO_GO) {
+      return;
+    }
+
     if (Platform.OS === 'android' && !notificationRequestedRef.current) {
       notificationRequestedRef.current = true;
       try {
         await requestNotificationPermissionsAsync();
       } catch {
-        // Non bloquant : la lecture fonctionne même si la permission de notification est refusée
+        // Non bloquant
       }
     }
 
@@ -200,7 +213,7 @@ export default function App() {
       );
       lockScreenActiveRef.current = true;
     } catch {
-      // Non bloquant dans Expo Go si les contrôles verrouillés sont restreints
+      // Non bloquant si le système refuse le binding
     }
   }
 
@@ -265,18 +278,29 @@ export default function App() {
 
   const isPlaying = Boolean(status.playing);
   const isBuffering = Boolean(status.isBuffering);
+  const progressRatio =
+    status.duration && status.duration > 0
+      ? Math.min(1, Math.max(0, (status.currentTime || 0) / status.duration))
+      : 0;
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
 
-      {/* En-tête */}
+      {/* En-tête sobre façon Mawaqit */}
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <Image source={APP_LOGO_ASSET} style={styles.brandLogo} />
-          <Text style={styles.appTitle}>AyaFlow</Text>
+          <View style={styles.logoFrame}>
+            <Image source={APP_LOGO_ASSET} style={styles.brandLogo} />
+          </View>
+          <View>
+            <Text style={styles.appTitle}>AyaFlow</Text>
+            <Text style={styles.appSubtitle}>القرآن الكريم</Text>
+          </View>
         </View>
+
         <View style={[styles.statusBadge, isPlaying && styles.statusBadgePlaying]}>
+          <View style={[styles.statusDot, isPlaying && styles.statusDotPlaying]} />
           <Text style={[styles.statusBadgeText, isPlaying && styles.statusBadgeTextPlaying]}>
             {isBuffering ? 'Chargement…' : isPlaying ? 'En lecture' : 'En pause'}
           </Text>
@@ -293,7 +317,7 @@ export default function App() {
         </View>
       ) : null}
 
-      {/* Sélecteurs Sourate / Verset / Récitateur */}
+      {/* Carte de sélection Sourate / Verset / Récitateur */}
       <View style={styles.selectorsCard}>
         <Pressable
           onPress={() => setActiveModal('surah')}
@@ -306,7 +330,7 @@ export default function App() {
               {selectedSurah.nameFrench ? ` — ${selectedSurah.nameFrench}` : ''}
             </Text>
           </View>
-          <Text style={styles.selectorAction}>Changer ▾</Text>
+          <Text style={styles.selectorChevron}>Changer ▾</Text>
         </Pressable>
 
         <View style={styles.divider} />
@@ -336,14 +360,19 @@ export default function App() {
         </View>
       </View>
 
-      {/* Carte du verset en cours */}
+      {/* Carte du verset inspirée d'une arche sobre avec ornements dorés */}
       <View style={styles.verseCard}>
-        <View style={styles.verseCardHeader}>
-          <Text style={styles.surahArabic}>{selectedSurah.nameArabic}</Text>
-          <Text style={styles.verseCounter}>
-            Verset {currentVerseNumber} / {selectedSurah.versesCount}
-          </Text>
+        <View style={styles.ornamentRow}>
+          <View style={styles.ornamentLine} />
+          <Text style={styles.ornamentStar}>۞</Text>
+          <Text style={styles.surahArabic}>سورة {selectedSurah.nameArabic}</Text>
+          <Text style={styles.ornamentStar}>۞</Text>
+          <View style={styles.ornamentLine} />
         </View>
+
+        <Text style={styles.verseCounter}>
+          Verset {currentVerseNumber} sur {selectedSurah.versesCount}
+        </Text>
 
         <ScrollView
           style={styles.verseScroll}
@@ -351,16 +380,21 @@ export default function App() {
           showsVerticalScrollIndicator={false}
         >
           {loadingVerses ? (
-            <ActivityIndicator size="small" color="#14533c" />
+            <ActivityIndicator size="small" color={THEME.gold} />
           ) : (
             <Text style={styles.verseArabic}>
               {currentVerseObj?.textUthmani || 'Texte indisponible hors connexion.'}
             </Text>
           )}
         </ScrollView>
+
+        {/* Fine barre de progression dorée du verset en cours */}
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${Math.round(progressRatio * 100)}%` }]} />
+        </View>
       </View>
 
-      {/* Grands contrôles de lecture (ergonomie mains-libres) */}
+      {/* Contrôles de lecture mains-libres */}
       <View style={styles.controlsRow}>
         <Pressable
           onPress={handlePreviousVerse}
@@ -375,13 +409,14 @@ export default function App() {
           <Text style={styles.secondaryControlLabel}>Précédent</Text>
         </Pressable>
 
-        <Pressable
-          onPress={handleTogglePlay}
-          style={({ pressed }) => [styles.playControl, pressed && styles.pressed]}
-        >
-          <Text style={styles.playControlIcon}>{isPlaying ? '⏸' : '▶'}</Text>
-          <Text style={styles.playControlLabel}>{isPlaying ? 'Pause' : 'Lire'}</Text>
-        </Pressable>
+        <View style={styles.playOuterRing}>
+          <Pressable
+            onPress={handleTogglePlay}
+            style={({ pressed }) => [styles.playControl, pressed && styles.pressed]}
+          >
+            <Text style={styles.playControlIcon}>{isPlaying ? '⏸' : '▶'}</Text>
+          </Pressable>
+        </View>
 
         <Pressable
           onPress={handleNextVerse}
@@ -397,7 +432,7 @@ export default function App() {
         </Pressable>
       </View>
 
-      {/* Signal au changement de verset */}
+      {/* Signal discret au changement de verset */}
       <View style={styles.cueCard}>
         <View style={styles.cueHeader}>
           <Text style={styles.cueTitle}>Signal au changement de verset</Text>
@@ -425,6 +460,12 @@ export default function App() {
             );
           })}
         </View>
+
+        {IS_EXPO_GO ? (
+          <Text style={styles.expoGoHint}>
+            Mode Expo Go : les contrôles écran verrouillé s'activeront dans le build Android.
+          </Text>
+        ) : null}
       </View>
 
       {/* Modal : Choisir une sourate */}
@@ -445,12 +486,12 @@ export default function App() {
             value={surahSearch}
             onChangeText={setSurahSearch}
             placeholder="Rechercher (ex. 18, Kahf, Caverne…)"
-            placeholderTextColor="#7a8580"
+            placeholderTextColor={THEME.textMuted}
             style={styles.searchInput}
           />
 
           {loadingSurahs ? (
-            <ActivityIndicator size="large" color="#14533c" style={{ marginTop: 24 }} />
+            <ActivityIndicator size="large" color={THEME.gold} style={{ marginTop: 24 }} />
           ) : (
             <FlatList
               data={filteredSurahs}
@@ -488,9 +529,7 @@ export default function App() {
       >
         <View style={styles.modalScreen}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
-              Verset — {selectedSurah.nameSimple}
-            </Text>
+            <Text style={styles.modalTitle}>Verset — {selectedSurah.nameSimple}</Text>
             <Pressable onPress={() => setActiveModal(null)} style={styles.closeButton}>
               <Text style={styles.closeButtonText}>Fermer</Text>
             </Pressable>
@@ -549,7 +588,7 @@ export default function App() {
                 >
                   <View style={styles.listItemLeft}>
                     <Text style={styles.listItemTitle}>{item.name}</Text>
-                    <Text style={styles.listItemSub}>Audio verset par verset (HTTPS)</Text>
+                    <Text style={styles.listItemSub}>Audio verset par verset</Text>
                   </View>
                   <Text style={styles.listItemArabic}>{item.arabicName}</Text>
                 </Pressable>
@@ -565,7 +604,7 @@ export default function App() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#f3f5f3',
+    backgroundColor: THEME.bgDeep,
     paddingTop: TOP_INSET,
     paddingHorizontal: 16,
     paddingBottom: 18,
@@ -574,43 +613,71 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  logoFrame: {
+    padding: 2,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: THEME.goldSoft,
+    backgroundColor: THEME.bgCard,
+  },
   brandLogo: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     borderRadius: 8,
   },
   appTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#103b2b',
+    color: THEME.ivory,
+    letterSpacing: 0.3,
+  },
+  appSubtitle: {
+    fontSize: 12,
+    color: THEME.gold,
+    marginTop: -2,
   },
   statusBadge: {
-    backgroundColor: '#e4eae6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: THEME.bgCard,
+    borderWidth: 1,
+    borderColor: THEME.goldDivider,
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 999,
   },
   statusBadgePlaying: {
-    backgroundColor: '#d7efe3',
+    backgroundColor: THEME.goldGlow,
+    borderColor: THEME.goldSoft,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: THEME.textMuted,
+  },
+  statusDotPlaying: {
+    backgroundColor: THEME.gold,
   },
   statusBadgeText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#465850',
+    color: THEME.textMuted,
   },
   statusBadgeTextPlaying: {
-    color: '#14533c',
+    color: THEME.gold,
   },
   errorBox: {
-    backgroundColor: '#fdecec',
-    borderColor: '#f2b8b5',
+    backgroundColor: THEME.errorBg,
+    borderColor: THEME.errorBorder,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
@@ -623,25 +690,25 @@ const styles = StyleSheet.create({
   errorText: {
     flex: 1,
     fontSize: 13,
-    color: '#8c1d18',
+    color: THEME.errorText,
   },
   retryButton: {
-    backgroundColor: '#8c1d18',
+    backgroundColor: THEME.gold,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
   retryButtonText: {
-    color: '#ffffff',
+    color: THEME.emeraldInk,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   selectorsCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
+    backgroundColor: THEME.bgCard,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e2e8e4',
-    marginBottom: 12,
+    borderColor: THEME.goldSoft,
+    marginBottom: 14,
     overflow: 'hidden',
   },
   selectorRow: {
@@ -656,26 +723,26 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   selectorLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
-    color: '#63736b',
+    color: THEME.gold,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 2,
+    letterSpacing: 0.8,
+    marginBottom: 3,
   },
   selectorValue: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#18241e',
+    color: THEME.ivory,
   },
-  selectorAction: {
-    fontSize: 13,
+  selectorChevron: {
+    fontSize: 12,
     fontWeight: '600',
-    color: '#14533c',
+    color: THEME.gold,
   },
   divider: {
     height: 1,
-    backgroundColor: '#ebf0ed',
+    backgroundColor: THEME.goldDivider,
   },
   selectorSplitRow: {
     flexDirection: 'row',
@@ -687,32 +754,50 @@ const styles = StyleSheet.create({
   },
   verticalDivider: {
     width: 1,
-    backgroundColor: '#ebf0ed',
+    backgroundColor: THEME.goldDivider,
   },
   verseCard: {
     flex: 1,
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
+    backgroundColor: THEME.bgCard,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
     borderWidth: 1,
-    borderColor: '#e2e8e4',
-    padding: 16,
-    marginBottom: 14,
+    borderColor: THEME.goldSoft,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
+    marginBottom: 16,
   },
-  verseCardHeader: {
+  ornamentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  ornamentLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: THEME.goldDivider,
+  },
+  ornamentStar: {
+    fontSize: 15,
+    color: THEME.gold,
   },
   surahArabic: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '700',
-    color: '#14533c',
+    color: THEME.gold,
   },
   verseCounter: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#5a6b63',
+    fontSize: 12,
+    fontWeight: '500',
+    color: THEME.textMuted,
+    textAlign: 'center',
+    marginBottom: 10,
+    letterSpacing: 0.4,
   },
   verseScroll: {
     flex: 1,
@@ -723,61 +808,76 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   verseArabic: {
-    fontSize: 26,
-    lineHeight: 46,
+    fontSize: 28,
+    lineHeight: 52,
     textAlign: 'center',
-    color: '#171f1b',
+    color: THEME.ivoryPure,
+  },
+  progressTrack: {
+    height: 3,
+    backgroundColor: THEME.goldDivider,
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: THEME.gold,
+    borderRadius: 999,
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 14,
+    gap: 12,
+    marginBottom: 16,
   },
   secondaryControl: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: THEME.bgCard,
     borderWidth: 1,
-    borderColor: '#d7e0db',
-    borderRadius: 14,
+    borderColor: THEME.goldSoft,
+    borderRadius: 16,
     paddingVertical: 14,
     alignItems: 'center',
   },
   secondaryControlIcon: {
-    fontSize: 20,
-    marginBottom: 2,
+    fontSize: 18,
+    color: THEME.gold,
+    marginBottom: 3,
   },
   secondaryControlLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#1d332a',
+    color: THEME.ivory,
+  },
+  playOuterRing: {
+    padding: 5,
+    borderRadius: 44,
+    borderWidth: 1,
+    borderColor: THEME.goldSoft,
+    backgroundColor: THEME.goldGlow,
   },
   playControl: {
-    flex: 1.3,
-    backgroundColor: '#14533c',
-    borderRadius: 16,
-    paddingVertical: 16,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: THEME.gold,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   playControlIcon: {
-    fontSize: 22,
-    color: '#ffffff',
-    marginBottom: 2,
-  },
-  playControlLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#ffffff',
+    fontSize: 26,
+    color: THEME.emeraldInk,
   },
   controlDisabled: {
-    opacity: 0.4,
+    opacity: 0.35,
   },
   cueCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
+    backgroundColor: THEME.bgCard,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e2e8e4',
+    borderColor: THEME.goldSoft,
     padding: 12,
   },
   cueHeader: {
@@ -787,20 +887,23 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   cueTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2d3d35',
-  },
-  testCueButton: {
-    backgroundColor: '#ebf3ee',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  testCueButtonText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#14533c',
+    color: THEME.ivory,
+    letterSpacing: 0.3,
+  },
+  testCueButton: {
+    backgroundColor: THEME.goldGlow,
+    borderWidth: 1,
+    borderColor: THEME.goldSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  testCueButtonText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: THEME.gold,
   },
   cueGrid: {
     flexDirection: 'row',
@@ -808,31 +911,37 @@ const styles = StyleSheet.create({
   },
   cuePill: {
     flex: 1,
-    backgroundColor: '#f3f5f3',
+    backgroundColor: THEME.bgDeep,
     borderRadius: 10,
     paddingVertical: 9,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: THEME.goldDivider,
   },
   cuePillActive: {
-    backgroundColor: '#e1f2ea',
-    borderColor: '#14533c',
+    backgroundColor: THEME.goldGlow,
+    borderColor: THEME.gold,
   },
   cuePillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#4c5c54',
+    color: THEME.textMuted,
   },
   cuePillTextActive: {
-    color: '#14533c',
+    color: THEME.gold,
+  },
+  expoGoHint: {
+    marginTop: 8,
+    fontSize: 11,
+    color: THEME.textMuted,
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.78,
   },
   modalScreen: {
     flex: 1,
-    backgroundColor: '#f3f5f3',
+    backgroundColor: THEME.bgDeep,
     paddingTop: TOP_INSET,
     paddingHorizontal: 16,
   },
@@ -840,15 +949,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   modalTitle: {
     fontSize: 19,
     fontWeight: '700',
-    color: '#103b2b',
+    color: THEME.gold,
   },
   closeButton: {
-    backgroundColor: '#e4eae6',
+    backgroundColor: THEME.bgCardElevated,
+    borderWidth: 1,
+    borderColor: THEME.goldSoft,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
@@ -856,21 +967,21 @@ const styles = StyleSheet.create({
   closeButtonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#18241e',
+    color: THEME.ivory,
   },
   searchInput: {
-    backgroundColor: '#ffffff',
+    backgroundColor: THEME.bgCard,
     borderWidth: 1,
-    borderColor: '#d7e0db',
+    borderColor: THEME.goldSoft,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
-    color: '#18241e',
+    color: THEME.ivory,
     marginBottom: 12,
   },
   listItem: {
-    backgroundColor: '#ffffff',
+    backgroundColor: THEME.bgCard,
     borderRadius: 12,
     padding: 14,
     marginBottom: 8,
@@ -878,11 +989,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#e6ece8',
+    borderColor: THEME.goldDivider,
   },
   listItemSelected: {
-    borderColor: '#14533c',
-    backgroundColor: '#ebf5f0',
+    borderColor: THEME.gold,
+    backgroundColor: THEME.bgCardElevated,
   },
   listItemLeft: {
     flex: 1,
@@ -891,17 +1002,17 @@ const styles = StyleSheet.create({
   listItemTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#18241e',
+    color: THEME.ivory,
   },
   listItemSub: {
     fontSize: 12,
-    color: '#5f6f67',
+    color: THEME.textMuted,
     marginTop: 2,
   },
   listItemArabic: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#14533c',
+    color: THEME.gold,
   },
   verseGrid: {
     paddingBottom: 24,
@@ -909,23 +1020,24 @@ const styles = StyleSheet.create({
   verseChip: {
     flex: 1,
     margin: 4,
-    backgroundColor: '#ffffff',
+    backgroundColor: THEME.bgCard,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8e4',
+    borderColor: THEME.goldDivider,
   },
   verseChipSelected: {
-    backgroundColor: '#14533c',
-    borderColor: '#14533c',
+    backgroundColor: THEME.gold,
+    borderColor: THEME.gold,
   },
   verseChipText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#18241e',
+    color: THEME.ivory,
   },
   verseChipTextSelected: {
-    color: '#ffffff',
+    color: THEME.emeraldInk,
+    fontWeight: '700',
   },
 });
