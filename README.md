@@ -1,59 +1,60 @@
-<div align="center">
-
-<img src="assets/icon.png" alt="AyaFlow App Icon" width="128" style="border-radius: 28px;" />
+<p align="center">
+  <img src="assets/icon.png" alt="AyaFlow" width="96" />
+</p>
 
 # AyaFlow
 
-**Hands-free, privacy-first Quran audio player built with React Native & Expo**  
-*Lecteur audio du Coran mains-libres, gratuit et respectueux de la vie privée (React Native / Expo)*
+Application mobile **React Native / Expo** pensée pour écouter et mémoriser le Coran en mode mains-libres, verset par verset.
 
-![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![Expo](https://img.shields.io/badge/Expo-SDK_58-000020?style=for-the-badge&logo=expo&logoColor=white)
-![Android](https://img.shields.io/badge/Android-Ready-10B981?style=for-the-badge&logo=android&logoColor=white)
-![Privacy](https://img.shields.io/badge/Privacy-Zero_Tracking-F59E0B?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge)
-
-[🇺🇸 English](#-english) · [🇫🇷 Français](#-français)
-
-</div>
+*Hands-free Quran audio player built with React Native and Expo for verse-by-verse listening and memorization.*
 
 ---
 
-## 🇺🇸 English
+## Pourquoi ce projet ?
 
-### Overview
-**AyaFlow** is a mobile application designed for **hands-free Quran listening and memorization** on Android (and iOS). It pairs a calm, refined **deep emerald, champagne gold & ivory dark UI** with verse-by-verse HTTPS streaming, background playback, lock-screen controls, and subtle customizable cues between verses.
+J'ai développé AyaFlow au départ pour mon propre usage : suivre facilement une récitation arabe verset par verset tout en gardant les yeux libres, avec un léger signal (vibration ou note discrète) à chaque changement de verset et des outils simples pour la mémorisation.
 
-### Key Features
-- **Refined Dark Emerald & Gold UI** — Eye-friendly palette (`src/theme.js`), arched verse card with ornamental framing, ivory Uthmani typography, live verse progress bar, and circular hands-free playback controls.
-- **Complete 114 Surahs & Live Search** — Search instantly by surah number, transliteration, French title, or Arabic name via the official **Quran.com API v4**.
-- **Verse-by-Verse Native Audio Playlist** — Gapless native playback powered by `expo-audio` (`useAudioPlaylist`) with background audio and automatic **lock-screen controls** in dedicated Android/iOS builds (plus graceful Expo Go detection).
-- **7 Curated Reciters** — Including **Yasser Al-Dosari**, Mishary Rashid Al-Afasy, Abdur-Rahman As-Sudais, Maher Al-Muaiqly, Mahmoud Khalil Al-Husary, Mohamed Siddiq Al-Minshawi, and Abdul Basit Abdul Samad.
-- **Configurable Verse Transition Cues** — Choose between crisp vibration (`110ms`), soft haptic tap (`45ms`), a brief offline audio chime (`assets/verse-cue.wav`), or silent flow, with an instant preview button.
-- **Privacy & Security by Design**:
-  - 100% free, **no ads**, **zero analytics / zero telemetry**, no personal data collection.
-  - Strictly **HTTPS-only** requests with `AbortController` timeouts and input bounds validation.
-  - Strict reciter allowlist and **minimal Android permissions** (microphone and external storage explicitly blocked in `app.json`).
+---
 
-### Architecture
+## Fonctionnalités (v1.2)
+
+- **114 sourates et texte Uthmani** : chargement via l'API publique Quran.com v4 et recherche par numéro, nom arabe, nom français ou mots-clés (`src/data/quranKeywords.js`).
+- **Lecture audio verset par verset** : playlist native (`expo-audio`), lecture en arrière-plan et 7 récitateurs (dont Yasser Al-Dosari, Al-Afasy, As-Sudais, Al-Muaiqly, Al-Husary, Al-Minshawi et Abdul Basit) via EveryAyah en HTTPS.
+- **Mode mémorisation (Hifz)** : répétition de chaque verset (`1×`, `2×`, `3×`, `5×`), boucle sur un intervalle de versets, et pauses configurables entre les versets (`1 s`, `2 s`, `3 s`) injectées nativement dans la playlist pour fonctionner écran verrouillé.
+- **Signal entre les versets** : vibration nette, vibration douce, petite note hors-ligne (`assets/verse-cue.wav`) ou aucun signal.
+- **Mode hors-ligne** : téléchargement de sourates directement dans le stockage privé de l'application (`expo-file-system`), sans demander d'accès aux fichiers du téléphone.
+- **Contrôles écran verrouillé** : plugin Expo natif (`plugins/withLockScreenReplay.js`) pour piloter la lecture et rejouer un verset depuis l'écran verrouillé dans les builds Android.
+- **Sans pub ni pistage** : aucune collecte de données, permissions Android limitées au strict nécessaire (micro et stockage externe bloqués dans `app.json`).
+
+---
+
+## Structure du projet
 
 ```text
 AyaFlow/
-├── App.js                      # Main hands-free player UI, modals & lock-screen lifecycle
-├── app.json                    # Expo config, adaptive icon & minimal Android permissions
-├── assets/
-│   ├── icon.png                # AyaFlow app logo (emerald crescent & sound waves)
-│   ├── android-icon-*.png      # Android adaptive icons
-│   └── verse-cue.wav           # Offline soft transition chime (~6 KB)
-└── src/
-    ├── theme.js                # Deep emerald, champagne gold & ivory color palette
-    ├── api/
-    │   └── quranApi.js         # HTTPS-only Quran.com API v4 & EveryAyah audio client
-    └── utils/
-        └── feedbackCue.js      # Haptic / vibration / audio cue controller
+├── App.js                        # Interface principale et cycle de vie du lecteur
+├── app.json / app.config.js      # Configuration Expo, icônes et permissions Android
+├── eas.json                      # Profils EAS Build
+├── assets/                       # Icône, silence-1s/2s/3s.wav, verse-cue.wav
+├── plugins/
+│   └── withLockScreenReplay.js   # Plugin config Expo pour l'écran verrouillé Android
+├── src/
+│   ├── theme.js                  # Palette sombre émeraude / or / ivoire
+│   ├── api/quranApi.js           # Client HTTPS Quran.com v4 & EveryAyah
+│   ├── components/PlayerIcons.js # Icônes du lecteur
+│   ├── data/quranKeywords.js     # Index de recherche par mots-clés
+│   ├── storage/
+│   │   ├── appStorage.js         # Sauvegarde des préférences (AsyncStorage)
+│   │   └── offlineManager.js     # Téléchargement local des sourates
+│   └── utils/
+│       ├── feedbackCue.js        # Gestion vibration / haptique / son
+│       └── playlistBuilder.js    # Construction de la playlist Hifz (pauses & répétitions)
+└── tests/qa.test.mjs             # Tests automatisés (playlist, API, stockage)
 ```
 
-### Quick Start
+---
+
+## Lancer en local
 
 ```bash
 git clone https://github.com/OthmaneBahri/AyaFlow.git
@@ -62,40 +63,12 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with **Expo Go** on Android/iOS, or build a dedicated Android APK / Development Build for native lock-screen controls.
+Ouvrir avec **Expo Go** sur Android/iOS (ou compiler un build Android avec EAS pour activer le plugin d'écran verrouillé).
 
 ---
 
-## 🇫🇷 Français
+## Sources & licence
 
-### Présentation
-**AyaFlow** est une application mobile pensée pour l'**écoute et la mémorisation du Coran en mode mains-libres** sur Android (et iOS). Elle associe une **interface sombre émeraude, or champagne et ivoire** reposante pour les yeux à une diffusion audio verset par verset en HTTPS, la lecture en arrière-plan, les contrôles sur écran verrouillé et un signal discret configurable au changement de verset.
-
-### Fonctionnalités Clés
-- **Interface sobre émeraude & or** — Palette dédiée (`src/theme.js`), carte de verset en arche avec ornements dorés, typographie Uthmani ivoire, barre de progression du verset et bouton lecture circulaire.
-- **Les 114 sourates & recherche instantanée** — Filtrage par numéro, nom phonétique, nom français ou arabe via l'**API officielle Quran.com v4**.
-- **Playlist audio native verset par verset** — Enchaînement fluide via `expo-audio`, lecture en arrière-plan et **contrôles écran verrouillé** activés automatiquement dans le build natif (détection Expo Go intégrée).
-- **7 récitateurs reconnus** — Dont **Yasser Al-Dosari**, Mishary Al-Afasy, As-Sudais, Al-Muaiqly, Al-Husary, Al-Minshawi et Abdul Basit.
-- **Signal de transition personnalisable** — Vibration nette (`110 ms`), vibration douce (`45 ms`), son discret hors-ligne ou enchaînement silencieux, avec bouton « Tester ».
-- **Sécurité & respect de la vie privée (Privacy by Design)** :
-  - Gratuite, **sans publicité**, **sans pistage** et sans collecte de données personnelles.
-  - Connexions **exclusivement en HTTPS** avec timeout réseau et validation stricte des entrées.
-  - Liste blanche des récitateurs et **permissions Android minimales** (micro et stockage explicitement bloqués).
-
-### Installation & Test
-
-```bash
-git clone https://github.com/OthmaneBahri/AyaFlow.git
-cd AyaFlow
-npm install
-npx expo start
-```
-
----
-
-### Data Sources & Credits
-- Quran text & chapters metadata: [Quran.com API v4](https://api-docs.quran.com/)
-- Verse-by-verse audio recitations: [EveryAyah](https://everyayah.com/)
-
-### License
-Distributed under the [MIT License](LICENSE).
+- Texte coranique et liste des sourates : [Quran.com API v4](https://api-docs.quran.com/)
+- Audio verset par verset : [EveryAyah](https://everyayah.com/)
+- Licence : [MIT](LICENSE)

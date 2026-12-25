@@ -2,17 +2,23 @@
   "expo": {
     "name": "AyaFlow",
     "slug": "ayaflow",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "backgroundColor": "#091E17",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#091E17"
+    },
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "package": "com.ayaflow.app",
       "adaptiveIcon": {
-        "backgroundColor": "#14533C",
+        "backgroundColor": "#135138",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "permissions": [
@@ -20,7 +26,8 @@
         "android.permission.VIBRATE",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -41,6 +48,12 @@
           "enableBackgroundPlayback": true
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "753265dd-b0a2-404e-8211-0f580eac31a1"
+      }
+    },
+    "owner": "muaddibtargaryen"
   }
 }

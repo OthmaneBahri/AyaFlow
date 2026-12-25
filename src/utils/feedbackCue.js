@@ -18,7 +18,7 @@ export const CUE_MODES = [
   {
     id: 'sound',
     label: 'Son discret',
-    description: 'Petite note très brève (0,1 s)',
+    description: 'Petite note très brève (0,14 s)',
   },
   {
     id: 'none',
@@ -35,6 +35,7 @@ export async function triggerVerseCue(mode, cuePlayer) {
 
     if (mode === 'vibrate_clear') {
       if (Platform.OS === 'android') {
+        Vibration.cancel();
         Vibration.vibrate(110);
       } else {
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
@@ -44,6 +45,7 @@ export async function triggerVerseCue(mode, cuePlayer) {
 
     if (mode === 'vibrate_soft') {
       if (Platform.OS === 'android') {
+        Vibration.cancel();
         Vibration.vibrate(45);
       } else {
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -52,7 +54,12 @@ export async function triggerVerseCue(mode, cuePlayer) {
     }
 
     if (mode === 'sound' && cuePlayer) {
-      cuePlayer.volume = 0.9;
+      cuePlayer.volume = 1.0;
+      try {
+        cuePlayer.pause();
+      } catch {
+        // Ignore si déjà à l'arrêt
+      }
       await cuePlayer.seekTo(0);
       cuePlayer.play();
     }
